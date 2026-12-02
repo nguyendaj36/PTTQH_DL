@@ -1,0 +1,121 @@
+HƯỚNG DẪN KHỞI CHẠY DỰ ÁN TỪ ĐẦU TRÊN WINDOWS
+Đề tài: Phân tích và trực quan hóa dữ liệu thời tiết cực đoan ở Việt Nam
+
+Các lệnh bên dưới dùng PowerShell. Nếu máy đã có môi trường .venv và
+dữ liệu trong data\processed, xem mục 5 để chạy nhanh.
+
+1. MỞ ĐÚNG THƯ MỤC DỰ ÁN
+
+Mở File Explorer, vào thư mục có app.py, requirements.txt và thư mục
+weather. Bấm vào thanh địa chỉ, gõ powershell rồi nhấn Enter.
+
+Chạy lệnh sau để kiểm tra. Kết quả True nghĩa là đã vào đúng thư mục:
+
+    Test-Path -LiteralPath '.\app.py'
+
+2. CÀI PYTHON VÀ THƯ VIỆN
+
+Dự án dùng Python 3.14.
+Nếu máy chưa có Python, tải bản Python 3.14 cho Windows tại:
+https://www.python.org/downloads/windows/
+
+Mở lại PowerShell sau khi cài và kiểm tra phiên bản:
+
+    python --version
+
+Nếu PowerShell nhận Python 3.14.x, tạo môi trường riêng cho dự án:
+
+    python -m venv .venv
+
+Nếu máy có nhiều bản Python và nhận lệnh py, dùng lệnh sau để chọn 3.14:
+
+    py -3.14 -m venv .venv
+
+Chỉ cần dùng một lệnh tạo môi trường. Khi chuyển dự án sang máy khác,
+tạo .venv mới trên máy đó. Sau đó cài thư viện bằng Internet:
+
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+3. CHUẨN BỊ DỮ LIỆU
+
+Chọn trường hợp phù hợp với bộ tệp bạn đang có.
+
+A. Đã có data\processed
+
+Kiểm tra thư mục có metadata.json, annual.csv, monthly.csv, trends.csv,
+storm_events.csv, storm_tracks.csv, priority.csv và provinces.geojson.
+Nếu đủ, chuyển sang mục 4. Bạn có thể chạy dashboard với dữ liệu cục bộ.
+
+B. Có tệp data.zip được cung cấp riêng
+
+Đặt data.zip cùng thư mục với app.py rồi giải nén ngay tại đó:
+
+    Expand-Archive -LiteralPath '.\data.zip' -DestinationPath '.'
+
+Tệp nén của dự án chứa thư mục data. Sau khi giải nén, kiểm tra đường dẫn
+data\processed\metadata.json nằm ngay dưới thư mục có app.py. Nếu bạn
+đã có thư mục data với đủ bảng, dùng trường hợp A.
+
+C. Chưa có các bảng xử lý hoặc muốn làm mới dữ liệu
+
+Nếu lấy dự án từ GitHub lần đầu, dùng trường hợp này để tạo dữ liệu.
+Chạy lệnh tải nguồn dưới đây với Internet. Lần đầu cần tải nhiều tệp.
+Sau khi lệnh tải kết thúc thành công, chạy lệnh xử lý:
+
+    .\.venv\Scripts\python.exe -m weather.download
+    .\.venv\Scripts\python.exe -m weather.prepare
+
+Nếu data\raw đã có đủ dữ liệu đầu vào và bạn muốn dùng đúng bản đang có,
+chỉ cần chạy weather.prepare. Khi thấy dòng “Dashboard data ready”, các
+bảng đã được tạo trong data\processed. Muốn biết phạm vi thời gian của
+lần xử lý, mở data\processed\metadata.json.
+
+4. MỞ DASHBOARD
+
+Chạy lệnh sau và giữ cửa sổ PowerShell mở:
+
+    .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 30000
+
+Khi Streamlit in địa chỉ URL, mở trình duyệt tại:
+
+    http://127.0.0.1:30000
+
+Trang Tổng quan sẽ hiện trước. Có thể vào Mưa lớn hoặc Nắng nóng rồi
+chọn tháng và năm bắt đầu, kết thúc để kiểm tra biểu đồ. Để tắt dashboard,
+quay lại cửa sổ PowerShell và nhấn Ctrl+C.
+
+5. CHẠY NHANH TỪ LẦN SAU
+
+Nếu .venv và data\processed đã có đủ, chỉ cần mở PowerShell trong thư mục
+chứa app.py và chạy:
+
+    .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 30000
+
+Mở http://127.0.0.1:30000. Nếu dashboard đang chạy, mở thẳng địa chỉ này.
+
+6. XỬ LÝ LỖI THƯỜNG GẶP
+
+- Báo không tìm thấy app.py hoặc requirements.txt. Kiểm tra lại mục 1.
+- Lệnh python mở Microsoft Store hoặc không có phiên bản 3.14. Cài Python
+  theo mục 2, mở PowerShell mới rồi kiểm tra lại.
+- Báo No module named streamlit. Cài thư viện vào đúng .venv theo mục 2.
+- Dashboard báo thiếu tệp dữ liệu. Kiểm tra thư mục data\processed, giải
+  nén data.zip theo mục 3 hoặc chạy lại bước chuẩn bị dữ liệu.
+- Lệnh tải báo lỗi kết nối. Kiểm tra Internet rồi chạy lại weather.download.
+  Chờ tải thành công trước khi chạy weather.prepare.
+- Cổng 30000 đang bận. Nếu đó là dashboard của bạn, mở URL đang chạy.
+  Nếu cổng thuộc ứng dụng khác, đổi --server.port 30000 thành
+  --server.port 30001 và mở http://127.0.0.1:30001.
+
+7. XUẤT HÌNH VÀ BÁO CÁO KHI CẦN
+
+Sau khi đã có dữ liệu xử lý, có thể chạy thêm:
+
+    .\.venv\Scripts\python.exe -m weather.figures
+    .\.venv\Scripts\python.exe -m weather.report
+
+Hình PNG được lưu trong outputs\figures. Báo cáo được tạo dưới tên
+BAO_CAO_THOI_TIET_CUC_DOAN.html và mở được bằng trình duyệt.
+
+Tài liệu cài Python trên Windows:
+https://docs.python.org/3.14/using/windows.html

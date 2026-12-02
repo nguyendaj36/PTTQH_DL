@@ -1,0 +1,22 @@
+# Downloaded and generated data
+/data/
+/data.zip
+
+# Python environments and caches
+/.venv/
+/venv/
+/env/
+__pycache__/
+*.py[cod]
+/.pytest_cache/
+
+# Local configuration and credentials
+.env
+.env.*
+/.streamlit/secrets.toml
+
+# Draft and review files
+/outputs/.*-qa/
+~$*.docx
+Thumbs.db
+desktop.ini
