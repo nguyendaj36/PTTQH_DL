@@ -13,6 +13,10 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 import pandas as pd
 
+from weather.forecasting.heat import HEAT_MODEL_LABELS
+from weather.forecasting.rain import MODEL_LABELS
+from weather.forecasting.results import load_c3s_result, load_forecast
+from weather.forecasting.storm import STORM_MODEL_LABELS
 from weather.settings import HEAT_THRESHOLD, NATIONAL_ID, PROCESSED, RAIN_THRESHOLD, ROOT
 from weather.settings import STORM_DISTANCE_KM, STORM_WIND_KT
 
@@ -123,6 +127,81 @@ def table(headers: list, rows: list) -> str:
         "<tr>" + "".join(f"<td>{escape(str(value))}</td>" for value in row) + "</tr>" for row in rows
     )
     return f"<table><thead><tr>{header}</tr></thead><tbody>{body}</tbody></table>"
+
+
+def forecast_report(indicator: str) -> str:
+    data = load_forecast(PROCESSED, indicator)
+    if data is None:
+        return ("<p>Chưa có kết quả kiểm thử trên bộ dữ liệu này. Chạy "
+                f"<code>python -m weather.forecast --indicator {indicator}</code> để tạo kết quả.</p>")
+    if indicator == "storm":
+        row = data["forecast"]
+        probability = number(100 * row[data["selected_model"]], 1)
+        scores = table(["Phương án", "Điểm Brier"], [[STORM_MODEL_LABELS[item["model"]], number(item["brier"], 4)]
+                                                     for item in data["metrics"]])
+        years = data["training_years"]
+        tested = ", ".join(map(str, data["tested_years"]))
+        return f"""
+<p>Xác suất có ít nhất một cơn bão lần đầu đạt tiêu chí gần bờ trong tháng {escape(data['target'])} là
+<strong>{probability}%</strong>. Trong {row['eligible_years']} năm đủ 12 tháng đã chốt từ {years[0]} đến {years[-1]},
+có {row['storm_years']} năm ghi nhận bão vào cùng tháng. Mô hình chính làm trơn tần suất bằng cách cộng một lần
+xuất hiện vào tử số và hai năm vào mẫu số. Mô hình so sánh dùng hồi quy logistic với sin và cos của tháng.</p>
+<p>Kiểm thử hồi cứu trên {data['test_count']} tháng thuộc các năm {tested}, với {data['event_month_count']} tháng có bão.
+Tại mỗi năm kiểm thử, mô hình dùng các năm đủ dữ liệu và đã chốt trước đó. Điểm Brier đo bình phương sai số giữa
+xác suất dự báo và kết quả quan sát, với giá trị thấp hơn biểu thị sai số nhỏ hơn.</p>
+{scores}
+"""
+    is_heat = indicator == "heat"
+    models = HEAT_MODEL_LABELS if is_heat else MODEL_LABELS
+    metric = "hot_mae" if is_heat else "wet_mae"
+    metric_label = "MAE tháng nóng mạnh (ngày)" if is_heat else "MAE mùa mưa (ngày)"
+    rows = [[models[row["model"]], number(row["mae"], 3), number(row[metric], 3)]
+            for row in data["metrics"]]
+    scores = table(["Phương án", "MAE (ngày)", metric_label], rows)
+    target = escape(data["target"])
+    start, end = escape(data["test_start"]), escape(data["test_end"])
+    selected = models[data["selected_model"]]
+    if is_heat:
+        return f"""
+<p>Dự báo tháng {target} cho số ngày có nhiệt độ tối đa từ {HEAT_THRESHOLD:g}°C tại mỗi ô lưới, lấy trung bình
+theo diện tích từng tỉnh. Dự báo chính dùng <strong>{selected}</strong>. Mốc phát hành được mô phỏng trước khi tháng
+đích bắt đầu, với các tháng NASA POWER hoàn chỉnh đến hai tháng trước tháng đích. Phương án xu hướng dùng đường
+Theil–Sen cho từng tỉnh và tháng trong năm, dựa trên các năm có dữ liệu khả dụng.</p>
+<p>Kiểm thử từ {start} đến {end} trên {data['test_count']} cặp tỉnh–tháng. MAE của tháng nóng mạnh tính trên
+{data['hot_count']} cặp có chỉ số quan sát từ {data['hot_threshold']} ngày trở lên.</p>
+{scores}
+"""
+    return f"""
+<p>Dự báo chỉ số ngày mưa lớn trung bình theo diện tích từng tỉnh cho tháng {target}.
+Kiểm thử hồi cứu lần lượt từng tháng từ {start} đến {end}, với {data['test_count']} cặp tỉnh–tháng.
+Khi mô phỏng phát hành trước tháng đích, dữ liệu CHIRPS Final được dùng đến hai tháng trước tháng đích.
+Độ dốc Sen lấy từ 10 năm đầy đủ gần nhất, yêu cầu tối thiểu 7 năm hợp lệ.</p>
+{scores}
+<p>MAE là sai số tuyệt đối trung bình. Mùa mưa gồm 6 tháng có chỉ số mưa lớn trung bình cao nhất
+theo lịch sử khả dụng của từng tỉnh tại thời điểm dự báo. Độ dốc Sen giảm MAE so với mô hình cơ bản
+trong {data['trend_wins']}/{data['test_years']} năm kiểm thử. Phương án được chọn cho dashboard là
+<strong>{selected}</strong>, dựa trên các kết quả kiểm thử ở trên.</p>
+"""
+
+
+def c3s_pilot_report() -> str:
+    sections = []
+    for indicator, title in [("rain", "Mưa lớn"), ("heat", "Nắng nóng")]:
+        pilot = load_c3s_result(PROCESSED, indicator)
+        if pilot is None:
+            continue
+        regions = ", ".join(pilot["regions"].values())
+        rows = [["Mốc trung vị" if row["model"] == "baseline" else "C3S + Ridge",
+                 number(row["mae"], 3), number(row["strong_mae"], 3), number(row["bias"], 3)]
+                for row in pilot["metrics"]]
+        scores = table(["Phương án", "MAE chung (ngày)", "MAE tháng mạnh (ngày)", "Sai số có dấu (ngày)"], rows)
+        sections.append(f"""<p><strong>{title}.</strong> {escape(regions)}. Kiểm thử từ {pilot['test_start']} đến
+{pilot['test_end']} trên {pilot['test_count']} cặp tỉnh–tháng trong {pilot['matched_months']}/{pilot['planned_months']} tháng,
+gồm {pilot['strong_count']} cặp có chỉ số quan sát
+từ {pilot['strong_threshold']} ngày trở lên. Sai số có dấu bằng dự báo trừ quan sát.</p>{scores}""")
+    if not sections:
+        return ""
+    return "<h3>Thử nghiệm C3S + Ridge</h3>" + "".join(sections)
 
 
 def main() -> None:
@@ -278,7 +357,16 @@ Số này mô tả phơi nhiễm không gian và phụ thuộc vào giả địn
 <figcaption>Hình 3. Phạm vi ngập theo Copernicus và mưa theo CHIRPS.
 Vạch chấm trên biểu đồ đánh dấu ngày thu nhận ảnh. <a href="{metadata["sources"]["flood"]["map"]}">Bản đồ gốc</a>.</figcaption></figure>
 
-<h2>6. Giới hạn và kết luận</h2>
+<h2>6. Dự báo thời tiết cực đoan</h2>
+<h3>Mưa lớn</h3>
+{forecast_report("rain")}
+<h3>Nắng nóng</h3>
+{forecast_report("heat")}
+<h3>Bão gần bờ</h3>
+{forecast_report("storm")}
+{c3s_pilot_report()}
+
+<h2>7. Giới hạn và kết luận</h2>
 <p>Độ phân giải lưới giới hạn khả năng suy ra nhiệt độ hoặc mưa tại từng điểm. Phân bổ ngày của CHIRPS RNL
 sử dụng ERA5 để chia tổng mưa 5 ngày. Các nguồn cũng giữ quy ước ngày riêng. Mốc khoảng cách bão đo
 sự xuất hiện gần bờ, còn thời điểm đổ bộ cần xác định giao điểm của quỹ đạo với đường bờ.</p>

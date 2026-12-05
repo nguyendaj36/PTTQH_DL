@@ -6,12 +6,12 @@ dữ liệu trong data\processed, xem mục 5 để chạy nhanh.
 
 1. MỞ ĐÚNG THƯ MỤC DỰ ÁN
 
-Mở File Explorer, vào thư mục có app.py, requirements.txt và thư mục
-weather. Bấm vào thanh địa chỉ, gõ powershell rồi nhấn Enter.
+Mở File Explorer, vào thư mục dự án có pyproject.toml, requirements.txt
+và thư mục src. Bấm vào thanh địa chỉ, gõ powershell rồi nhấn Enter.
 
 Chạy lệnh sau để kiểm tra. Kết quả True nghĩa là đã vào đúng thư mục:
 
-    Test-Path -LiteralPath '.\app.py'
+    Test-Path -LiteralPath '.\src\app.py'
 
 2. CÀI PYTHON VÀ THƯ VIỆN
 
@@ -32,9 +32,12 @@ Nếu máy có nhiều bản Python và nhận lệnh py, dùng lệnh sau để
     py -3.14 -m venv .venv
 
 Chỉ cần dùng một lệnh tạo môi trường. Khi chuyển dự án sang máy khác,
-tạo .venv mới trên máy đó. Sau đó cài thư viện bằng Internet:
+tạo .venv mới trên máy đó. Sau đó cài dự án và thư viện bằng Internet:
 
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    .\.venv\Scripts\python.exe -m pip install -e .
+
+Lệnh này cài các thư viện từ requirements.txt và cho phép chạy các lệnh
+python -m weather.* từ thư mục dự án.
 
 3. CHUẨN BỊ DỮ LIỆU
 
@@ -48,12 +51,12 @@ Nếu đủ, chuyển sang mục 4. Bạn có thể chạy dashboard với dữ 
 
 B. Có tệp data.zip được cung cấp riêng
 
-Đặt data.zip cùng thư mục với app.py rồi giải nén ngay tại đó:
+Đặt data.zip ở thư mục dự án có pyproject.toml rồi giải nén tại đó:
 
     Expand-Archive -LiteralPath '.\data.zip' -DestinationPath '.'
 
 Tệp nén của dự án chứa thư mục data. Sau khi giải nén, kiểm tra đường dẫn
-data\processed\metadata.json nằm ngay dưới thư mục có app.py. Nếu bạn
+data\processed\metadata.json nằm trong thư mục dữ liệu của dự án. Nếu bạn
 đã có thư mục data với đủ bảng, dùng trường hợp A.
 
 C. Chưa có các bảng xử lý hoặc muốn làm mới dữ liệu
@@ -74,7 +77,7 @@ lần xử lý, mở data\processed\metadata.json.
 
 Chạy lệnh sau và giữ cửa sổ PowerShell mở:
 
-    .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 30000
+    .\.venv\Scripts\python.exe -m streamlit run src/app.py --server.address 127.0.0.1 --server.port 30000
 
 Khi Streamlit in địa chỉ URL, mở trình duyệt tại:
 
@@ -86,19 +89,23 @@ quay lại cửa sổ PowerShell và nhấn Ctrl+C.
 
 5. CHẠY NHANH TỪ LẦN SAU
 
-Nếu .venv và data\processed đã có đủ, chỉ cần mở PowerShell trong thư mục
-chứa app.py và chạy:
+Nếu dùng .venv từ trước khi chuyển mã vào src, chạy lệnh cài dự án ở mục 2
+một lần. Khi đã có môi trường và data\processed, mở PowerShell ở thư mục
+gốc của dự án và chạy:
 
-    .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 30000
+    .\.venv\Scripts\python.exe -m streamlit run src/app.py --server.address 127.0.0.1 --server.port 30000
 
 Mở http://127.0.0.1:30000. Nếu dashboard đang chạy, mở thẳng địa chỉ này.
 
 6. XỬ LÝ LỖI THƯỜNG GẶP
 
-- Báo không tìm thấy app.py hoặc requirements.txt. Kiểm tra lại mục 1.
+- Báo không tìm thấy src/app.py hoặc pyproject.toml. Kiểm tra lại mục 1.
 - Lệnh python mở Microsoft Store hoặc không có phiên bản 3.14. Cài Python
   theo mục 2, mở PowerShell mới rồi kiểm tra lại.
 - Báo No module named streamlit. Cài thư viện vào đúng .venv theo mục 2.
+- Báo No module named weather. Cài dự án vào .venv theo mục 2.
+- Báo No module named pip. Chạy .\.venv\Scripts\python.exe -m ensurepip
+  rồi chạy lại lệnh cài ở mục 2.
 - Dashboard báo thiếu tệp dữ liệu. Kiểm tra thư mục data\processed, giải
   nén data.zip theo mục 3 hoặc chạy lại bước chuẩn bị dữ liệu.
 - Lệnh tải báo lỗi kết nối. Kiểm tra Internet rồi chạy lại weather.download.
